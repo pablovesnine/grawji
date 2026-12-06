@@ -78,6 +78,7 @@ class Rig:
     renders: list[int] = field(default_factory=list)
     saves: list[int] = field(default_factory=list)
     cleared: list[int] = field(default_factory=list)
+    persisted: list[Recipe] = field(default_factory=list)
     camera_file: bool = False
     actions: Any = None
 
@@ -107,6 +108,7 @@ def rig(tmp_path: Path) -> Rig:
             render_if_open=lambda: rig.renders.append(1),
             persist_exposure=lambda: None,
             clear_stored_recipe=lambda: rig.cleared.append(1),
+            persist_recipe=rig.persisted.append,
             set_status=rig.status.append,
             save_settings=lambda: rig.saves.append(1),
         ),
@@ -193,3 +195,11 @@ def test_from_image_without_a_profile_keeps_the_sidecar(rig: Rig) -> None:
 
     rig.actions._apply_choice(FROM_IMAGE)
     assert rig.cleared == []
+
+
+def test_reset_persists_the_default_recipe(rig: Rig) -> None:
+    """Reset to default stores the default recipe in the sidecar."""
+    rig.actions.reset()
+    assert rig.panel.label == "Default"
+    assert rig.panel.recipe.exposure == 0.67  # the image EV is kept
+    assert rig.persisted == [Recipe()]
