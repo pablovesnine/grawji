@@ -173,3 +173,19 @@ def test_sidecar_recipe_round_trip(tmp_path: Path) -> None:
     save_recipe(raf, None)
     assert load_recipe(raf) is None
     assert load_exposure(raf) == 1.5
+
+
+def test_clearing_the_recipe_keeps_exposure_and_drops_an_empty_file(
+    tmp_path: Path,
+) -> None:
+    """save_recipe(None) removes only the recipe key; an empty sidecar goes."""
+    raf = tmp_path / "DSCF0020.RAF"
+    raf.write_bytes(b"raf")
+    save_recipe(raf, Recipe(film_simulation="Acros"))
+    save_exposure(raf, 1.0)
+    save_recipe(raf, None)
+    assert load_recipe(raf) is None
+    assert load_exposure(raf) == 1.0
+    assert sidecar_path(raf).exists()
+    save_exposure(raf, None)
+    assert not sidecar_path(raf).exists()
