@@ -1,0 +1,34 @@
+name: Sync upstream into main
+
+# Merges p5k369/grawji:main into this fork's main every day (and on
+# manual dispatch). On a merge conflict the run fails and shows up in
+# the Actions tab; resolve it locally with:
+#   git fetch upstream && git merge upstream/main && git push
+on:
+  schedule:
+    - cron: "0 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Merge upstream/main into main
+        run: |
+          git remote add upstream https://github.com/p5k369/grawji.git
+          git fetch upstream
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git merge-base --is-ancestor upstream/main HEAD; then
+            echo "Already up to date with upstream/main."
+            exit 0
+          fi
+          git merge --no-ff upstream/main -m "Merge upstream/main into main (auto-sync)"
+          git push origin HEAD:main
