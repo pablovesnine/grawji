@@ -49,6 +49,8 @@ class RecipeHost:
         render_if_open: Renders the preview if an image is open.
         persist_exposure: Stores the image's exposure when it changed.
         clear_stored_recipe: Drops the image's sidecar recipe edits.
+        persist_recipe: Stores a recipe in the image's sidecar, e.g. the
+            default recipe after Reset.
         set_status: Takes a line for the status bar.
         save_settings: Writes the settings to disk.
     """
@@ -60,6 +62,7 @@ class RecipeHost:
     render_if_open: Callable[[], None]
     persist_exposure: Callable[[], None]
     clear_stored_recipe: Callable[[], None]
+    persist_recipe: Callable[[Recipe], None]
     set_status: Callable[[str], None]
     save_settings: Callable[[], None]
 
@@ -122,10 +125,16 @@ class RecipeActions:
         dialog.present(self._parent)
 
     def reset(self) -> None:
-        """Reset all controls to the default recipe, keeping the EV."""
+        """Reset all controls to the default recipe, keeping the EV.
+
+        The default recipe is also stored in the image's sidecar, so
+        coming back to the image shows Default, not the shot recipe or
+        a previously stored edit.
+        """
         exposure = self._panel.get_recipe().exposure
         self._panel.set_active(Recipe(), "Default")
         self._panel.set_exposure(exposure)
+        self._host.persist_recipe(Recipe())
         self._host.render_if_open()
 
     def undo(self) -> None:

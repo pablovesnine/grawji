@@ -838,6 +838,7 @@ def test_a_stored_recipe_does_not_carry_when_the_switch_is_on(
 ) -> None:
     """An image's stored sidecar recipe is applied, not an unsaved edit."""
     from grawji import sidecar
+    from grawji.recipe_dedup import canonical_look
     from grawji.settings import STORED_LABEL
     from grawji.views import window as window_module
 
@@ -883,3 +884,45 @@ def test_clear_stored_recipe_keeps_the_rest_of_the_sidecar(
     assert sidecar.load_recipe(raf) is None
     assert sidecar.load_exposure(raf) == 1.5
     assert sidecar.load_crop(raf).orientation == 90
+
+
+def test_reset_sticks_through_image_switches(
+    window: Any, monkeypatch: Any, tmp_path: Any
+) -> None:
+    """Reset to default lands in the sidecar and survives A->B->A."""
+    from dataclasses import replace
+
+    from grawji import sidecar
+    from grawji.recipe_dedup import canonical_look
+    from grawji.settings import STORED_LABEL
+
+    monkeypatch.setattr(window._render, "render", lambda: None)
+    monkeypatch.setattr(window._load, "select", lambda *a, **k: None)
+    raf = tmp_path / "a.RAF"
+    raf.write_bytes(b"raf")
+    other = tmp_path / "b.RAF"
+    other.write_bytes(b"raf")
+    window._settings.carry_edits = False
+    window._raf_path = raf
+    window._panel_raf = raf
+    window.recipe_panel.set_active(
+        replace(window.recipe_panel.get_recipe(), film_simulation="Acros"),
+        "Summer",
+    )
+    window._recipes.reset()
+    stored = sidecar.load_recipe(raf)
+    assert stored is not None and stored == Recipe()
+    # Away and back: the stored default applies, not the shot recipe.
+    window._on_raf_selected(str(other))
+    window._raf_path = raf
+    window._panel_raf = raf
+    window._on_opened()
+    assert window.recipe_panel.active_label == STORED_LABEL
+    assert canonical_look(window.recipe_panel.get_recipe()) == canonical_look(
+        Recipe()
+    )
+    # With carrying on, reset stays in memory only.
+    window._settings.carry_edits = True
+    sidecar.save_recipe(raf, None)
+    window._recipes.reset()
+    assert sidecar.load_recipe(raf) is None
