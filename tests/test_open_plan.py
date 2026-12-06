@@ -6,7 +6,7 @@ from dataclasses import replace
 
 from grawji.open_plan import plan_open
 from grawji.recipe import Recipe
-from grawji.settings import FROM_IMAGE, FROM_IMAGE_LABEL
+from grawji.settings import FROM_IMAGE, FROM_IMAGE_LABEL, STORED_LABEL
 
 _SHOT = Recipe(film_simulation="ClassicChrome", exposure=0.33)
 _SAVED = Recipe(film_simulation="Velvia")
@@ -83,7 +83,7 @@ def test_stored_edits_beat_the_shot_and_the_sticky_choice() -> None:
     """A sidecar recipe is the image's own edit, so it wins."""
     plan = _plan(stored=_EDIT, selection="Punchy", saved=_SAVED)
     assert plan.recipe == _EDIT
-    assert plan.label is None
+    assert plan.label == STORED_LABEL
     assert plan.exposure == 0.33
     assert plan.render
 
