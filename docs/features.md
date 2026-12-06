@@ -38,8 +38,11 @@ RAF, and renders follow as you move a control.
   instead every image starts from its own in-camera recipe, while the
   edits you made to a photo are stored in its sidecar
   (`RAFNAME.RAF.grawji.json`, the `recipe` key) and come back when you
-  return to it. The sidecar travels with the RAF on copy, move and
-  trash-undo.
+  return to it. Picking **From image** in the Recipe menu restores the
+  shot's own settings and clears the sidecar's `recipe` key (the
+  exposure and every other sidecar key stay; if nothing is left, the
+  sidecar file is removed). The sidecar travels with the RAF on copy,
+  move and trash-undo.
 - **Hold to peek** at the in-camera original (`\` or hold the eye
   button).
 - **Zoom** up to 800 % with pan, and a navigator on the Info tab's

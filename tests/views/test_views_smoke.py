@@ -863,3 +863,23 @@ def test_a_stored_recipe_does_not_carry_when_the_switch_is_on(
     # Opening the next image carries nothing from the stored recipe.
     window._on_opened()
     assert seen["carry"] is None
+
+
+def test_clear_stored_recipe_keeps_the_rest_of_the_sidecar(
+    window: Any, tmp_path: Any
+) -> None:
+    """From image clears the sidecar recipe but not EV, marks or crop."""
+    from grawji import sidecar
+    from grawji.crop import CropRotate
+
+    raf = tmp_path / "a.RAF"
+    raf.write_bytes(b"raf")
+    sidecar.save_recipe(raf, Recipe(film_simulation="Acros"))
+    sidecar.save_exposure(raf, 1.5)
+    sidecar.save_crop(raf, CropRotate(orientation=90))
+    window._raf_path = raf
+    window._panel_raf = raf
+    window._clear_stored_recipe()
+    assert sidecar.load_recipe(raf) is None
+    assert sidecar.load_exposure(raf) == 1.5
+    assert sidecar.load_crop(raf).orientation == 90

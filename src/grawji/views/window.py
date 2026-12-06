@@ -313,6 +313,7 @@ class MainWindow(Adw.ApplicationWindow):
                 ),
                 render_if_open=self._render.render_if_open,
                 persist_exposure=self._persist_exposure,
+                clear_stored_recipe=self._clear_stored_recipe,
                 set_status=self.preview_view.set_status,
                 save_settings=self._save_settings,
             ),
@@ -908,6 +909,16 @@ class MainWindow(Adw.ApplicationWindow):
         if not self._session.is_open:
             return
         self._render.schedule()
+
+    def _clear_stored_recipe(self) -> None:
+        """Drop the sidecar's recipe edits ("From image" restored the shot).
+
+        The exposure key and every other sidecar key stay; when nothing
+        is left, save_recipe removes the file itself.
+        """
+        if self._panel_raf is not None:
+            sidecar.save_recipe(self._panel_raf, None)
+            self._filmstrip.refresh_badges(str(self._panel_raf))
 
     def _persist_exposure(self) -> None:
         """Store the image's EV in its sidecar when it changed."""
