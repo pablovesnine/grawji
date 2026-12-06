@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from grawji.recipe import Recipe
-from grawji.settings import FROM_IMAGE, FROM_IMAGE_LABEL
+from grawji.settings import FROM_IMAGE, FROM_IMAGE_LABEL, STORED_LABEL
 
 
 @dataclass(frozen=True)
@@ -25,11 +25,12 @@ class OpenPlan:
     render: bool
 
 
-def plan_open(
+def plan_open(  # noqa: PLR0913
     *,
     shot: Recipe | None,
     stored_ev: float | None,
     carry: Recipe | None,
+    stored: Recipe | None,
     selection: str,
     saved: Recipe | None,
     has_embedded: bool,
@@ -40,6 +41,7 @@ def plan_open(
         shot: The recipe the image was shot with.
         stored_ev: The exposure stored beside the image.
         carry: The unsaved edits to keep.
+        stored: The recipe edits stored in the image's sidecar.
         selection: The sticky choice, a recipe name or the image marker.
         saved: The saved recipe behind the choice.
         has_embedded: Whether the image's embedded JPEG is on screen.
@@ -48,6 +50,16 @@ def plan_open(
     exposure = stored_ev if stored_ev is not None else shot_ev
     if carry is not None:
         return OpenPlan(carry, None, exposure, render=True)
+    if stored is not None:
+        # The stored recipe's own edits win over the shot's and the
+        # sticky choice; the exposure still comes from the image.
+        # The label makes the panel treat them as applied, not as
+        # unsaved edits, so they never carry to the next image.
+        same_look = shot is not None and replace(
+            stored, exposure=0.0
+        ) == replace(shot, exposure=0.0)
+        shows_it = has_embedded and same_look and exposure == shot_ev
+        return OpenPlan(stored, STORED_LABEL, exposure, render=not shows_it)
     from_image = selection == FROM_IMAGE or saved is None
     if shot is not None and from_image:
         shows_it = has_embedded and exposure == shot.exposure

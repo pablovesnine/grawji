@@ -264,6 +264,94 @@ def test_modified_recipe_survives_image_open(
     assert renders == [1]
 
 
+def test_edits_do_not_carry_when_the_setting_is_off(
+    window: Any, monkeypatch: Any
+) -> None:
+    """With carry_edits off the next image gets no carried recipe."""
+    from dataclasses import replace
+
+    from grawji.views import window as window_module
+
+    monkeypatch.setattr(window._render, "render", lambda: None)
+    seen: dict[str, Any] = {}
+    real_plan_open = window_module.plan_open
+
+    def spy(**kwargs: Any) -> Any:
+        seen.update(kwargs)
+        return real_plan_open(**kwargs)
+
+    monkeypatch.setattr(window_module, "plan_open", spy)
+    panel = window.recipe_panel
+    panel.set_active(panel.get_recipe(), "Summer")
+    panel.set_recipe(replace(panel.get_recipe(), film_simulation="Acros"))
+    assert panel.is_modified
+    window._settings.carry_edits = False
+    window._on_opened()
+    assert seen["carry"] is None
+    window._settings.carry_edits = True
+    window._on_opened()
+    assert seen["carry"] is not None
+
+
+def test_no_carry_mode_persists_edits_to_the_sidecar(
+    window: Any, monkeypatch: Any, tmp_path: Any
+) -> None:
+    """Without carrying, edits land in the RAF's sidecar on leaving."""
+    from dataclasses import replace
+
+    from grawji import sidecar
+
+    monkeypatch.setattr(window._render, "render", lambda: None)
+    panel = window.recipe_panel
+    panel.set_active(panel.get_recipe(), "Summer")
+    panel.set_recipe(replace(panel.get_recipe(), film_simulation="Acros"))
+    raf = tmp_path / "a.RAF"
+    raf.write_bytes(b"raf")
+    window._raf_path = raf
+    window._panel_raf = raf
+    window._settings.carry_edits = False
+    window._persist_recipe_edits()
+    stored = sidecar.load_recipe(raf)
+    assert stored is not None
+    assert stored.film_simulation == "Acros"
+    assert stored.exposure == 0.0
+    # With carrying on, nothing is stamped onto the image.
+    other = tmp_path / "b.RAF"
+    other.write_bytes(b"raf")
+    window._raf_path = other
+    window._panel_raf = other
+    window._settings.carry_edits = True
+    window._persist_recipe_edits()
+    assert sidecar.load_recipe(other) is None
+
+
+def test_open_passes_the_sidecar_recipe_to_the_plan(
+    window: Any, monkeypatch: Any, tmp_path: Any
+) -> None:
+    """An image with stored edits opens with them, not as shot."""
+    from grawji import sidecar
+    from grawji.views import window as window_module
+
+    monkeypatch.setattr(window._render, "render", lambda: None)
+    raf = tmp_path / "a.RAF"
+    raf.write_bytes(b"raf")
+    sidecar.save_recipe(raf, Recipe(film_simulation="Acros", shadows=2.0))
+    window._raf_path = raf
+    window._settings.carry_edits = False
+    seen: dict[str, Any] = {}
+    real_plan_open = window_module.plan_open
+
+    def spy(**kwargs: Any) -> Any:
+        seen.update(kwargs)
+        return real_plan_open(**kwargs)
+
+    monkeypatch.setattr(window_module, "plan_open", spy)
+    window._on_opened()
+    assert seen["stored"] is not None
+    assert seen["stored"].film_simulation == "Acros"
+    assert seen["carry"] is None
+
+
 def test_open_raf_routes_files_and_folders(
     window: Any, monkeypatch: Any, tmp_path: Any
 ) -> None:
@@ -713,3 +801,85 @@ def test_every_shortcut_names_a_window_action(window: Any) -> None:
     for name in (*shortcuts.ACCELS, *shortcuts.BARE_KEYS):
         base = name.split("(", 1)[0]
         assert window.lookup_action(base) is not None, name
+
+
+def test_fast_scrubbing_persists_only_to_the_edited_image(
+    window: Any, monkeypatch: Any, tmp_path: Any
+) -> None:
+    """A->B->C in quick succession must not stamp A's edits onto B or C."""
+    from dataclasses import replace
+
+    from grawji import sidecar
+
+    monkeypatch.setattr(window._render, "render", lambda: None)
+    monkeypatch.setattr(window._load, "select", lambda *a, **k: None)
+    panel = window.recipe_panel
+    panel.set_active(panel.get_recipe(), "Summer")
+    panel.set_recipe(replace(panel.get_recipe(), film_simulation="Acros"))
+    assert panel.is_modified
+    paths = []
+    for name in ("a", "b", "c"):
+        raf = tmp_path / f"{name}.RAF"
+        raf.write_bytes(b"raf")
+        paths.append(raf)
+    window._settings.carry_edits = False
+    window._raf_path = paths[0]
+    window._panel_raf = paths[0]
+    window._on_raf_selected(str(paths[1]))
+    window._on_raf_selected(str(paths[2]))
+    stored = sidecar.load_recipe(paths[0])
+    assert stored is not None and stored.film_simulation == "Acros"
+    assert sidecar.load_recipe(paths[1]) is None
+    assert sidecar.load_recipe(paths[2]) is None
+
+
+def test_a_stored_recipe_does_not_carry_when_the_switch_is_on(
+    window: Any, monkeypatch: Any, tmp_path: Any
+) -> None:
+    """An image's stored sidecar recipe is applied, not an unsaved edit."""
+    from grawji import sidecar
+    from grawji.settings import STORED_LABEL
+    from grawji.views import window as window_module
+
+    monkeypatch.setattr(window._render, "render", lambda: None)
+    raf = tmp_path / "a.RAF"
+    raf.write_bytes(b"raf")
+    sidecar.save_recipe(raf, Recipe(film_simulation="Acros", shadows=2.0))
+    window._raf_path = raf
+    window._settings.carry_edits = True
+    seen: dict[str, Any] = {}
+    real_plan_open = window_module.plan_open
+
+    def spy(**kwargs: Any) -> Any:
+        seen.update(kwargs)
+        return real_plan_open(**kwargs)
+
+    monkeypatch.setattr(window_module, "plan_open", spy)
+    window._on_opened()
+    assert seen["stored"] is not None
+    assert seen["carry"] is None
+    assert window.recipe_panel.active_label == STORED_LABEL
+    assert not window.recipe_panel.needs_save
+    # Opening the next image carries nothing from the stored recipe.
+    window._on_opened()
+    assert seen["carry"] is None
+
+
+def test_clear_stored_recipe_keeps_the_rest_of_the_sidecar(
+    window: Any, tmp_path: Any
+) -> None:
+    """From image clears the sidecar recipe but not EV, marks or crop."""
+    from grawji import sidecar
+    from grawji.crop import CropRotate
+
+    raf = tmp_path / "a.RAF"
+    raf.write_bytes(b"raf")
+    sidecar.save_recipe(raf, Recipe(film_simulation="Acros"))
+    sidecar.save_exposure(raf, 1.5)
+    sidecar.save_crop(raf, CropRotate(orientation=90))
+    window._raf_path = raf
+    window._panel_raf = raf
+    window._clear_stored_recipe()
+    assert sidecar.load_recipe(raf) is None
+    assert sidecar.load_exposure(raf) == 1.5
+    assert sidecar.load_crop(raf).orientation == 90

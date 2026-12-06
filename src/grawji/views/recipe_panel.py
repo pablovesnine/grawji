@@ -27,7 +27,7 @@ from rawji.fuji_enums import (
 from grawji.camera.capabilities import FILM_SIMULATIONS, Capabilities
 from grawji.edit_history import EditHistory, Snapshot
 from grawji.recipe import Recipe
-from grawji.settings import FROM_IMAGE, FROM_IMAGE_LABEL
+from grawji.settings import FROM_IMAGE, FROM_IMAGE_LABEL, STORED_LABEL
 from grawji.views.widgets import MonoColorGrid, SliderRow, WBShiftGrid
 
 _FILM_SIMULATIONS = list(FILM_SIMULATIONS)
@@ -591,7 +591,10 @@ class RecipePanel(Adw.PreferencesPage):
 
     def sync_combo(self, label: str) -> None:
         """Show label on the picker button (or "—" if not a recipe)."""
-        known = label == FROM_IMAGE_LABEL or label in self._recipe_names
+        known = (
+            label in (FROM_IMAGE_LABEL, STORED_LABEL)
+            or label in self._recipe_names
+        )
         self.recipe_button.set_label(label if known else "—")
 
     def set_controls_sensitive(self, enabled: bool) -> None:

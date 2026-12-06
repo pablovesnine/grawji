@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 from collections.abc import Callable
+from dataclasses import replace
 from functools import partial
 from importlib import resources
 from pathlib import Path
@@ -139,6 +140,11 @@ class MainWindow(Adw.ApplicationWindow):
         self.connect("close-request", self._on_close_request)
 
         self._raf_path: Path | None = None
+        # The image the recipe panel currently shows. It lags _raf_path
+        # while a fast filmstrip scrubbing has not opened the next image
+        # yet, so unsaved edits are persisted to this one, never to an
+        # image merely passed over.
+        self._panel_raf: Path | None = None
         self._exposure = ImageExposure()
         self._current_folder: str | None = None
         self._close_confirmed = self._camera_seen = False
@@ -307,6 +313,7 @@ class MainWindow(Adw.ApplicationWindow):
                 ),
                 render_if_open=self._render.render_if_open,
                 persist_exposure=self._persist_exposure,
+                clear_stored_recipe=self._clear_stored_recipe,
                 set_status=self.preview_view.set_status,
                 save_settings=self._save_settings,
             ),
@@ -710,6 +717,7 @@ class MainWindow(Adw.ApplicationWindow):
             quiet: A failed camera open logs instead of raising a
                 dialog.
         """
+        self._persist_recipe_edits()
         self._nav.update()
         self._render.flush()
         self._generation += 1
@@ -725,6 +733,25 @@ class MainWindow(Adw.ApplicationWindow):
         """Take the image's stored crop and exposure as its load starts."""
         self.preview_view.set_crop(sidecar.load_crop(raf_path))
         self._exposure.begin(sidecar.load_exposure(raf_path))
+
+    def _persist_recipe_edits(self) -> None:
+        """Store the shown image's recipe edits in its own sidecar.
+
+        Only without edit carrying: with carrying on, unsaved edits
+        travel in memory and must not be stamped onto every image they
+        pass through. The EV stays in the sidecar's own exposure key.
+        The edits go to _panel_raf, the image the panel actually shows,
+        which can lag _raf_path while scrubbing quickly.
+        """
+        if (
+            self._panel_raf is None
+            or self._settings.carry_edits
+            or not self.recipe_panel.needs_save
+        ):
+            return
+        recipe = replace(self.recipe_panel.get_recipe(), exposure=0.0)
+        sidecar.save_recipe(self._panel_raf, recipe)
+        self._filmstrip.refresh_badges(str(self._panel_raf))
 
     def _camera_present(self) -> bool:
         """Whether a camera is there to open a RAF on."""
@@ -771,7 +798,11 @@ class MainWindow(Adw.ApplicationWindow):
     def _on_opened(self) -> None:
         """Show the first preview, applying the sticky recipe selection."""
         panel = self.recipe_panel
-        carry = panel.get_recipe() if panel.needs_save else None
+        carry = (
+            panel.get_recipe()
+            if panel.needs_save and self._settings.carry_edits
+            else None
+        )
         profile = self._session.profile
         if profile is not None:
             model = self._rendering_model()
@@ -790,6 +821,11 @@ class MainWindow(Adw.ApplicationWindow):
             shot=shot,
             stored_ev=self._exposure.stored,
             carry=carry,
+            stored=(
+                sidecar.load_recipe(self._raf_path)
+                if self._raf_path is not None
+                else None
+            ),
             selection=selection,
             saved=(
                 None
@@ -804,6 +840,7 @@ class MainWindow(Adw.ApplicationWindow):
             else:
                 panel.set_active(plan.recipe, plan.label)
         panel.set_exposure(plan.exposure)
+        self._panel_raf = self._raf_path
         self._exposure.opened((shot or Recipe()).exposure, plan.exposure)
         panel.reset_history()
         if plan.render:
@@ -872,6 +909,16 @@ class MainWindow(Adw.ApplicationWindow):
         if not self._session.is_open:
             return
         self._render.schedule()
+
+    def _clear_stored_recipe(self) -> None:
+        """Drop the sidecar's recipe edits ("From image" restored the shot).
+
+        The exposure key and every other sidecar key stay; when nothing
+        is left, save_recipe removes the file itself.
+        """
+        if self._panel_raf is not None:
+            sidecar.save_recipe(self._panel_raf, None)
+            self._filmstrip.refresh_badges(str(self._panel_raf))
 
     def _persist_exposure(self) -> None:
         """Store the image's EV in its sidecar when it changed."""
@@ -1224,8 +1271,12 @@ class MainWindow(Adw.ApplicationWindow):
     def _on_close_request(self, _window: Any) -> bool:
         """Persist window size, stop the worker, then allow closing."""
         if self.recipe_panel.needs_save and not self._close_confirmed:
-            self._recipes.confirm_discard(self._close_discarded)
-            return True
+            if self._settings.carry_edits:
+                self._recipes.confirm_discard(self._close_discarded)
+                return True
+            # Without carrying the edits live in the sidecar, so there
+            # is nothing left to ask about: store them and close.
+            self._persist_recipe_edits()
         self._render.flush()
         self._settings.window_width = self.get_width()
         self._settings.window_height = self.get_height()

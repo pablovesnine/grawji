@@ -77,6 +77,7 @@ class Rig:
     status: list[str] = field(default_factory=list)
     renders: list[int] = field(default_factory=list)
     saves: list[int] = field(default_factory=list)
+    cleared: list[int] = field(default_factory=list)
     camera_file: bool = False
     actions: Any = None
 
@@ -105,6 +106,7 @@ def rig(tmp_path: Path) -> Rig:
             uses_camera_file=lambda: rig.camera_file,
             render_if_open=lambda: rig.renders.append(1),
             persist_exposure=lambda: None,
+            clear_stored_recipe=lambda: rig.cleared.append(1),
             set_status=rig.status.append,
             save_settings=lambda: rig.saves.append(1),
         ),
@@ -162,3 +164,32 @@ def test_undo_says_when_there_is_nothing_to_undo(rig: Rig) -> None:
     assert rig.status == ["Nothing to undo."]
     rig.actions.redo()
     assert rig.status[-1] == "Nothing to redo."
+
+
+def test_from_image_drops_the_sidecar_recipe(rig: Rig, monkeypatch) -> None:
+    """Applying From image restores the shot and clears the stored edits."""
+    import dataclasses
+
+    from grawji.settings import FROM_IMAGE, FROM_IMAGE_LABEL
+    from grawji.views import recipe_actions
+
+    shot = Recipe(film_simulation="Acros", exposure=0.33)
+    monkeypatch.setattr(
+        recipe_actions, "recipe_from_profile", lambda _profile: shot
+    )
+    rig.actions._host = dataclasses.replace(
+        rig.actions._host,
+        profile=lambda: b"profile",
+    )
+    rig.actions._apply_choice(FROM_IMAGE)
+    assert rig.panel.label == FROM_IMAGE_LABEL
+    assert rig.panel.recipe.film_simulation == "Acros"
+    assert rig.cleared == [1]
+
+
+def test_from_image_without_a_profile_keeps_the_sidecar(rig: Rig) -> None:
+    """Without a camera profile nothing is applied, nothing is cleared."""
+    from grawji.settings import FROM_IMAGE
+
+    rig.actions._apply_choice(FROM_IMAGE)
+    assert rig.cleared == []

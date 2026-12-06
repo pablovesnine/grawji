@@ -48,6 +48,7 @@ class RecipeHost:
             camera file instead of its RAW.
         render_if_open: Renders the preview if an image is open.
         persist_exposure: Stores the image's exposure when it changed.
+        clear_stored_recipe: Drops the image's sidecar recipe edits.
         set_status: Takes a line for the status bar.
         save_settings: Writes the settings to disk.
     """
@@ -58,6 +59,7 @@ class RecipeHost:
     uses_camera_file: Callable[[], bool]
     render_if_open: Callable[[], None]
     persist_exposure: Callable[[], None]
+    clear_stored_recipe: Callable[[], None]
     set_status: Callable[[str], None]
     save_settings: Callable[[], None]
 
@@ -162,11 +164,17 @@ class RecipeActions:
             self._manager.apply(name)
 
     def _apply_from_image(self) -> None:
-        """Load the open image's own in-camera recipe into the controls."""
+        """Load the open image's own in-camera recipe into the controls.
+
+        Restoring the shot's own settings also drops the sidecar's
+        stored recipe edits: they no longer match the image. The
+        per-image exposure stays in its own sidecar key.
+        """
         profile = self._host.profile()
         if profile is None:
             return
         self._panel.set_active(recipe_from_profile(profile), FROM_IMAGE_LABEL)
+        self._host.clear_stored_recipe()
         current = self._host.exposure.current
         if current is not None:
             self._panel.set_exposure(current)
