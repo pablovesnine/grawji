@@ -91,6 +91,9 @@ is the one body whose layout is mapped and hardware-verified.
   to 0xD1A5). The X100F and X-T3 lack them, so grawji patches their
   settings blob instead. From the X-Pro3 on, newer bodies should take
   the preset path, but only the X-E5 and the X-S20 are tested.
+  Reading banks back from the camera (Transfer to PC) is verified on
+  the X-T5 (2026-12-06, all 7 banks round-trip; see the hardware log in
+  `docs/usb-capture.md`).
 - **Custom banks** 7 on every body, except the PASM-mode-dial models
   where the banks are the dial's C positions, 4 on the X-S10, X-S20
   and X-M5, 6 on the GFX100S, GFX 50S II, GFX100 II and GFX100S II.
