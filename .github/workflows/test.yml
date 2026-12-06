@@ -53,7 +53,8 @@ jobs:
 
     - name: Upload coverage to Codecov
       # Coverage is identical across the matrix, upload one report.
-      if: matrix.python-version == '3.14'
+      # Upstream-only: the OIDC token and slug belong to p5k369/grawji.
+      if: matrix.python-version == '3.14' && github.repository == 'p5k369/grawji'
       uses: codecov/codecov-action@v7
       with:
         fail_ci_if_error: true
