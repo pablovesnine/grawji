@@ -314,6 +314,7 @@ class MainWindow(Adw.ApplicationWindow):
                 render_if_open=self._render.render_if_open,
                 persist_exposure=self._persist_exposure,
                 clear_stored_recipe=self._clear_stored_recipe,
+                persist_recipe=self._save_stored_recipe,
                 set_status=self.preview_view.set_status,
                 save_settings=self._save_settings,
             ),
@@ -734,24 +735,27 @@ class MainWindow(Adw.ApplicationWindow):
         self.preview_view.set_crop(sidecar.load_crop(raf_path))
         self._exposure.begin(sidecar.load_exposure(raf_path))
 
-    def _persist_recipe_edits(self) -> None:
-        """Store the shown image's recipe edits in its own sidecar.
+    def _save_stored_recipe(self, recipe: Recipe) -> None:
+        """Store a recipe in the shown image's sidecar, EV excluded.
 
-        Only without edit carrying: with carrying on, unsaved edits
-        travel in memory and must not be stamped onto every image they
-        pass through. The EV stays in the sidecar's own exposure key.
-        The edits go to _panel_raf, the image the panel actually shows,
-        which can lag _raf_path while scrubbing quickly.
+        Only without edit carrying: with carrying on, edits travel in
+        memory only. The recipe goes to _panel_raf, the image the panel
+        actually shows, which can lag _raf_path while scrubbing quickly.
         """
+        if self._panel_raf is None or self._settings.carry_edits:
+            return
+        sidecar.save_recipe(self._panel_raf, replace(recipe, exposure=0.0))
+        self._filmstrip.refresh_badges(str(self._panel_raf))
+
+    def _persist_recipe_edits(self) -> None:
+        """Store the shown image's unsaved recipe edits in its sidecar."""
         if (
             self._panel_raf is None
             or self._settings.carry_edits
             or not self.recipe_panel.needs_save
         ):
             return
-        recipe = replace(self.recipe_panel.get_recipe(), exposure=0.0)
-        sidecar.save_recipe(self._panel_raf, recipe)
-        self._filmstrip.refresh_badges(str(self._panel_raf))
+        self._save_stored_recipe(self.recipe_panel.get_recipe())
 
     def _camera_present(self) -> bool:
         """Whether a camera is there to open a RAF on."""
