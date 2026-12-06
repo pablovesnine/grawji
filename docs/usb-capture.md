@@ -60,3 +60,19 @@ over grawji's write path. Confirm with a render A/B via
 `scripts/verify_offsets.py` (byte-identical renders mean the value is
 ignored), then update `grawji/capabilities.py` and
 `docs/feature-matrix.md` together, recording the body and date.
+
+## Hardware verification log
+
+- **2026-12-06, X-T5 (USB 04cb:02fc), USB RAW CONV./BACKUP RESTORE mode:**
+  read-only round-trip of the gen5 preset properties (0xD18C-0xD1A5).
+  All 7 banks (C1 'Momoneko' ... C6 'Blue', C7 empty) read back via
+  `read_preset_recipes`, decoded with `decode_recipe` and re-encoded
+  with `encode_recipe` prop-by-prop identical to what the camera
+  stores (only the known write-side omissions differ: mono toning
+  props on color sims, kelvin outside Temperature mode, color axis on
+  mono/sepia, grain Off stored as 6/7 vs written as 1, the 0x8000
+  unset sentinel). An idempotent write-back of C1 onto itself applied
+  22 properties and left the bank byte-identical on re-read. Nothing
+  was left changed on the body. Reproduce with
+  `pytest tests/camera/test_preset_read_hardware.py` (marker
+  `requires_camera`).
