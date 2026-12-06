@@ -15,6 +15,10 @@ concurrency:
 
 jobs:
   github-release:
+    # Release machinery is upstream-only: it needs secrets this fork
+    # does not have. The daily sync-upstream merge keeps this file, so
+    # guard instead of deleting.
+    if: github.repository == 'p5k369/grawji'
     runs-on: ubuntu-latest
     outputs:
       release_created: ${{ steps.release.outputs.release_created }}
