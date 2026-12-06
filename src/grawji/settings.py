@@ -11,6 +11,7 @@ from grawji import safefile
 
 FROM_IMAGE = "__from_image__"
 FROM_IMAGE_LABEL = "From image"
+STORED_LABEL = "Stored edits"
 
 
 def config_dir() -> Path:
