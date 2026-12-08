@@ -926,6 +926,8 @@ def test_reset_sticks_through_image_switches(
     sidecar.save_recipe(raf, None)
     window._recipes.reset()
     assert sidecar.load_recipe(raf) is None
+
+
 def _select(window: Any, monkeypatch: Any, path: Any) -> None:
     """Select an image and begin its load."""
     monkeypatch.setattr(window._render, "render", lambda: None)
