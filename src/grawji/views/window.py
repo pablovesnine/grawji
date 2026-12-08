@@ -573,6 +573,7 @@ class MainWindow(Adw.ApplicationWindow):
         self._filmstrip = FilmStrip(
             model=self._folder_model,
             on_select=self._on_raf_selected,
+            on_open=self._on_strip_opened,
             on_loading=self._on_thumbs_loading,
             on_selection_changed=self._on_selection_changed,
             on_file_action=self._fileops.on_file_action,
@@ -683,6 +684,13 @@ class MainWindow(Adw.ApplicationWindow):
         self._filmstrip.select_path(path, notify=False)
         self._browse.set_open(open_it=False)
 
+    def _on_strip_opened(self, path: str) -> None:
+        """Leave Browse for a frame double clicked in the strip."""
+        if not self._browse.is_open:
+            return
+        self._filmstrip.select_path(path, notify=False)
+        self._browse.set_open(open_it=False)
+
     def _develop_current(self) -> None:
         """Load whatever Browse left selected, unless it is loaded."""
         path = self._filmstrip.current_path
@@ -709,19 +717,16 @@ class MainWindow(Adw.ApplicationWindow):
         self.preview_view.set_status("Select an image from the filmstrip.")
 
     def _on_raf_selected(self, raf_path: str, *, quiet: bool = False) -> None:
-        """React to the click instantly; load the RAF on the next idle tick.
-
-        The file read, JPEG decode and EXIF parse are deferred so the click
-        (filmstrip highlight) paints first instead of waiting on them.
+        """React to the click instantly.
 
         Args:
             raf_path: The RAF to load.
-            quiet: A failed camera open logs instead of raising a
-                dialog.
+            quiet: A failed camera open logs instead of raising a dialog.
         """
         self._persist_recipe_edits()
         self._nav.update()
         self._render.flush()
+        self._exposure.begin(None)
         self._generation += 1
         self._raf_path = Path(raf_path)
         self._show_current_marks()
