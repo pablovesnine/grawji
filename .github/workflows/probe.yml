@@ -1,0 +1,9 @@
+name: probe
+on: workflow_dispatch
+permissions:
+  workflows: write
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo hi
