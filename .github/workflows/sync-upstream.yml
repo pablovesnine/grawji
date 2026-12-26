@@ -1,13 +1,13 @@
 name: Sync upstream into main
 
 # Merges p5k369/grawji:main into this fork's main every day (and on
-# manual dispatch). A clean merge is pushed automatically. The push
-# needs "workflows: write" because upstream sometimes updates files
-# under .github/workflows, which GitHub otherwise rejects. When the
-# merge conflicts, the run fails and prints the conflicted files and
-# the pending upstream commits as error annotations in the run log
-# (this fork has issues disabled, so no issue is opened). Resolve
-# locally:
+# manual dispatch). A clean merge is pushed automatically. write-all
+# is needed because upstream sometimes updates files under
+# .github/workflows, and GitHub rejects a GITHUB_TOKEN push that
+# touches workflow files without the workflows scope. When the merge
+# conflicts, the run fails and prints the conflicted files and the
+# pending upstream commits as error annotations in the run log (this
+# fork has issues disabled, so no issue is opened). Resolve locally:
 #   git fetch upstream && git merge upstream/main   # fix conflicts
 #   git push origin main
 # and the next run continues automatically.
@@ -16,9 +16,7 @@ on:
     - cron: "0 6 * * *"
   workflow_dispatch:
 
-permissions:
-  contents: write
-  workflows: write
+permissions: write-all
 
 concurrency:
   group: sync-upstream
