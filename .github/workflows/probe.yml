@@ -1,7 +1,6 @@
 name: probe
 on: workflow_dispatch
-permissions:
-  workflows: write
+permissions: write-all
 jobs:
   probe:
     runs-on: ubuntu-latest
